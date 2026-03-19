@@ -774,6 +774,7 @@
 
 <script>
 import { debounce } from 'lodash';
+import CurrencyService from '@/integration/services/CurrencyService';
 
 export default {
   name: 'OrdersManager',
@@ -1206,6 +1207,9 @@ export default {
   },
 
   methods: {
+    formatAmount(amount) {
+      return CurrencyService.formatAmount(amount);
+    },
     // تحديث الجدول
     refreshTable() {
       this.currentPage = 1;

@@ -322,6 +322,179 @@ class ERPNextService {
     this.mockCustomers = this.generateMockCustomers();
     console.log('🔄 Mock data reset complete');
   }
+
+  // تحديث عميل
+  async updateCustomer(customerId, customerData) {
+    console.log('🔄 Updating customer in mock ERPNext:', customerId, customerData);
+
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const index = this.mockCustomers.findIndex((c) => c.name === customerId);
+        if (index !== -1) {
+          this.mockCustomers[index] = {
+            ...this.mockCustomers[index],
+            customer_name: customerData.name,
+            email_id: customerData.email,
+            mobile_no: customerData.phone,
+          };
+          resolve({
+            success: true,
+            data: this.mockCustomers[index],
+            message: 'Customer updated successfully (Mock)',
+          });
+        } else {
+          resolve({
+            success: false,
+            message: 'Customer not found',
+          });
+        }
+      }, 600);
+    });
+  }
+
+  // جلب عميل محدد
+  async getCustomer(customerId) {
+    const customer = this.mockCustomers.find((c) => c.name === customerId);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        if (customer) {
+          resolve({
+            success: true,
+            data: customer,
+          });
+        } else {
+          resolve({
+            success: false,
+            message: 'Customer not found',
+          });
+        }
+      }, 300);
+    });
+  }
+
+  // حذف عميل
+  async deleteCustomer(customerId) {
+    console.log('🗑️ Deleting customer from mock ERPNext:', customerId);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        const initialLength = this.mockCustomers.length;
+        this.mockCustomers = this.mockCustomers.filter((c) => c.name !== customerId);
+        if (this.mockCustomers.length < initialLength) {
+          resolve({
+            success: true,
+            message: 'Customer deleted successfully (Mock)',
+          });
+        } else {
+          resolve({
+            success: false,
+            message: 'Customer not found',
+          });
+        }
+      }, 500);
+    });
+  }
+  // جلب فاتورة محددة
+  async getSalesInvoice(invoiceId) {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          success: true,
+          data: {
+            name: invoiceId,
+            customer: 'أحمد محمد',
+            total: 450,
+            status: 'Paid',
+          },
+        });
+      }, 300);
+    });
+  }
+
+  // جلب جميع الفواتير
+  async getSalesInvoices() {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          success: true,
+          data: [
+            { name: 'INV-001', customer: 'أحمد محمد', total: 450, status: 'Paid' },
+            { name: 'INV-002', customer: 'سارة أحمد', total: 280, status: 'Draft' },
+          ],
+        });
+      }, 500);
+    });
+  }
+
+  // تحديث فاتورة
+  async updateSalesInvoice() {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          success: true,
+          message: 'Invoice updated successfully (Mock)',
+        });
+      }, 600);
+    });
+  }
+  // إنشاء أمر بيع
+  async createSalesOrder(orderData) {
+    console.log('📝 Creating sales order in mock ERPNext:', orderData);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          success: true,
+          data: {
+            name: `SO-${Date.now()}`,
+            ...orderData,
+          },
+          message: 'Sales order created successfully (Mock)',
+        });
+      }, 800);
+    });
+  }
+
+  // جلب أوامر البيع
+  async getSalesOrders() {
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          success: true,
+          data: [{ name: 'SO-001', customer: 'أحمد محمد', total: 450, status: 'To Deliver' }],
+        });
+      }, 500);
+    });
+  }
+  // بحث عن منتجات
+  async searchProducts(query) {
+    const results = this.mockProducts.filter(
+      (p) => p.item_name.includes(query) || p.item_code.includes(query)
+    );
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          success: true,
+          data: results,
+          count: results.length,
+        });
+      }, 300);
+    });
+  }
+
+  // بحث عن عملاء
+  async searchCustomers(query) {
+    const results = this.mockCustomers.filter(
+      (c) => c.customer_name.includes(query) || c.email_id.includes(query)
+    );
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({
+          success: true,
+          data: results,
+          count: results.length,
+        });
+      }, 300);
+    });
+  }
 }
 
 export default new ERPNextService();

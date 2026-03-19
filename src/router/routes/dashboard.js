@@ -85,6 +85,74 @@ export default [
         name: 'ProductSyncTest',
         component: () => import('@/views/ProductSyncTest.vue'),
       },
+      {
+        path: '/order-sync-test',
+        name: 'OrderSyncTest',
+        component: () => import('@/views/OrderSyncTest.vue'),
+      },
+      {
+        path: 'integration',
+        name: 'IntegrationDashboard',
+        component: () => import('@/views/dashboard/IntegrationDashboard.vue'),
+        meta: {
+          title: 'لوحة التكامل',
+          icon: 'fas fa-plug',
+        },
+      },
+      {
+        path: 'integration/settings',
+        name: 'ERPNextSettings',
+        component: () => import('@/views/dashboard/integration/ERPNextSettings.vue'),
+        meta: {
+          title: 'إعدادات ERPNext',
+          icon: 'fas fa-cog',
+        },
+      },
+      {
+        path: 'reports',
+        name: 'UnifiedReports',
+        component: () => import('@/views/dashboard/reports/UnifiedReports.vue'),
+        meta: {
+          title: 'التقارير الموحدة',
+          icon: 'fas fa-chart-pie',
+        },
+      },
+      {
+        path: 'analytics',
+        name: 'AdvancedAnalytics',
+        component: () => import('@/views/dashboard/analytics/AdvancedAnalytics.vue'),
+        meta: {
+          title: 'التحليلات المتقدمة',
+          icon: 'fas fa-chart-line',
+        },
+      },
+      {
+        path: 'alerts',
+        name: 'AlertsCenter',
+        component: () => import('@/views/dashboard/AlertsCenter.vue'),
+        meta: {
+          title: 'مركز التنبيهات',
+          icon: 'fas fa-bell',
+        },
+      },
+      {
+        path: 'automation',
+        name: 'AutomationRules',
+        component: () => import('@/views/dashboard/AutomationRules.vue'),
+        meta: {
+          title: 'قواعد الأتمتة',
+          icon: 'fas fa-robot',
+        },
+      },
+      {
+        path: 'forecast',
+        name: 'ForecastDashboard',
+        component: () => import('@/views/dashboard/forecasting/ForecastDashboard.vue'),
+        meta: {
+          title: 'توقعات المبيعات',
+          icon: 'fas fa-chart-line',
+        },
+      },
     ],
   },
 ];

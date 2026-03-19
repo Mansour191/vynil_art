@@ -1,5 +1,43 @@
 <template>
   <div class="products-manager">
+    <!-- شريط التقدم -->
+    <transition name="fade">
+      <div v-if="syncingAll" class="sync-progress-container">
+        <div class="sync-progress-bar" :style="{ width: syncProgress + '%' }"></div>
+        <div class="sync-progress-text">
+          <i class="fas fa-spinner fa-spin"></i>
+          <span>جاري المزامنة... {{ syncProgress }}%</span>
+        </div>
+      </div>
+    </transition>
+
+    <!-- نافذة النتائج -->
+    <transition name="slide-up">
+      <div v-if="showSyncResults && syncResults" class="sync-results-card">
+        <div class="sync-results-header">
+          <h4><i class="fas fa-check-circle" style="color: #4caf50"></i> نتائج المزامنة</h4>
+          <button @click="showSyncResults = false" class="close-results">×</button>
+        </div>
+        <div class="sync-results-body">
+          <div class="result-item">
+            <span class="result-label">⏱️ الوقت:</span>
+            <span class="result-value">{{ (syncResults.stats.timeMs / 1000).toFixed(1) }} ث</span>
+          </div>
+          <div class="result-item">
+            <span class="result-label">📦 إضافات:</span>
+            <span class="result-value" style="color: #2196f3">{{ syncResults.stats.created }}</span>
+          </div>
+          <div class="result-item">
+            <span class="result-label">🔄 تحديثات:</span>
+            <span class="result-value" style="color: #ff9800">{{ syncResults.stats.updated }}</span>
+          </div>
+          <div v-if="syncResults.stats.failed > 0" class="result-item">
+            <span class="result-label">❌ فشل:</span>
+            <span class="result-value" style="color: #f44336">{{ syncResults.stats.failed }}</span>
+          </div>
+        </div>
+      </div>
+    </transition>
     <!-- رأس الصفحة المتطور -->
     <div class="page-header">
       <div class="header-title">
@@ -20,6 +58,16 @@
           <span>إضافة منتج جديد</span>
         </button>
       </div>
+
+      <button
+        class="btn-sync-all"
+        @click="syncAllProducts"
+        :disabled="syncingAll"
+        :class="{ syncing: syncingAll }"
+      >
+        <i :class="syncingAll ? 'fas fa-spinner fa-spin' : 'fas fa-sync-alt'"></i>
+        <span>{{ syncingAll ? 'جاري المزامنة...' : 'مزامنة الكل مع ERPNext' }}</span>
+      </button>
     </div>
 
     <!-- بطاقات الإحصائيات السريعة -->
@@ -186,8 +234,8 @@
           </div>
 
           <div class="product-price">
-            <span class="current-price">{{ product.price }} ر.س</span>
-            <span v-if="product.oldPrice" class="old-price">{{ product.oldPrice }} ر.س</span>
+            <span class="current-price">{{ formatCurrency(product.price) }}</span>
+            <span v-if="product.oldPrice" class="old-price">{{ product.oldPrice }} دج</span>
           </div>
 
           <div class="product-footer">
@@ -231,6 +279,7 @@
             </th>
             <th>الحالة</th>
             <th>الإجراءات</th>
+            <th class="erpnext-col">حالة ERPNext</th>
           </tr>
         </thead>
         <tbody>
@@ -246,7 +295,7 @@
             </td>
             <td>{{ getCategoryLabel(product.category) }}</td>
             <td>
-              <span class="table-price">{{ product.price }} ر.س</span>
+              <span class="table-price">{{ formatPrice(product.price) }}</span>
             </td>
             <td>
               <div class="stock-indicator">
@@ -286,6 +335,20 @@
               <button class="table-action delete" @click="confirmDelete(product)">
                 <i class="fas fa-trash"></i>
               </button>
+            </td>
+            <td class="erpnext-col">
+              <div class="erpnext-status" :class="{ synced: product.erpnextSynced }">
+                <i :class="product.erpnextSynced ? 'fas fa-check-circle' : 'fas fa-clock'"></i>
+                <span>{{ product.erpnextSynced ? 'متزامن' : 'قيد الانتظار' }}</span>
+                <button
+                  v-if="!product.erpnextSynced"
+                  class="sync-btn-small"
+                  @click.stop="syncSingleProduct(product)"
+                  title="مزامنة مع ERPNext"
+                >
+                  <i class="fas fa-sync-alt"></i>
+                </button>
+              </div>
             </td>
           </tr>
         </tbody>
@@ -386,7 +449,7 @@
                         step="0.01"
                         required
                       />
-                      <span class="currency">ر.س</span>
+                      <span class="currency">دج</span>
                     </div>
                   </div>
 
@@ -394,7 +457,7 @@
                     <label>السعر القديم</label>
                     <div class="price-input">
                       <input type="number" v-model="productForm.oldPrice" min="0" step="0.01" />
-                      <span class="currency">ر.س</span>
+                      <span class="currency">دج</span>
                     </div>
                   </div>
                 </div>
@@ -541,9 +604,9 @@
                 </div>
 
                 <div class="detail-price">
-                  <span class="current">{{ selectedProduct.price }} ر.س</span>
+                  <span class="current">{{ selectedProduct.price }} دج</span>
                   <span v-if="selectedProduct.oldPrice" class="old">
-                    {{ selectedProduct.oldPrice }} ر.س
+                    {{ selectedProduct.oldPrice }} دج
                   </span>
                 </div>
 
@@ -592,6 +655,8 @@
 
 <script>
 import { debounce } from 'lodash';
+import ProductSyncService from '@/integration/services/ProductSyncService';
+import CurrencyService from '@/integration/services/CurrencyService';
 
 export default {
   name: 'ProductsManager',
@@ -654,6 +719,11 @@ export default {
           createdAt: '2024-02-01',
         },
       ],
+      syncingAll: false,
+      syncProgress: 0,
+      syncResults: null,
+      showSyncResults: false,
+      loading: false,
 
       // الفلاتر
       searchQuery: '',
@@ -666,7 +736,7 @@ export default {
       showFilters: false,
 
       // طرق العرض
-      viewMode: 'grid', // grid or list
+      viewMode: 'grid',
 
       // الترتيب
       sortKey: 'name',
@@ -845,6 +915,15 @@ export default {
   },
 
   methods: {
+    formatPrice(value) {
+      // 👈 غير الاسم من formatCurrency إلى formatPrice
+      return CurrencyService.formatAmount(value);
+    },
+
+    formatCurrency(value) {
+      return this.formatPrice(value); // أو استدعاء الخدمة مباشرة
+    },
+
     // الحصول على تصنيف
     getCategoryLabel(value) {
       const cat = this.categories.find((c) => c.value === value);
@@ -1044,7 +1123,6 @@ export default {
 
     // تصدير المنتجات
     exportProducts() {
-      // تصدير كـ CSV
       const data = this.filteredProducts.map((p) => ({
         الاسم: p.name,
         التصنيف: this.getCategoryLabel(p.category),
@@ -1052,9 +1130,161 @@ export default {
         المخزون: p.stock,
         الحالة: p.active ? 'نشط' : 'غير نشط',
       }));
-
       console.log('Export data:', data);
-      // يمكن إضافة تصدير حقيقي هنا
+    },
+
+    // مزامنة منتج واحد مع ERPNext
+    async syncSingleProduct(product) {
+      try {
+        this.loading = true;
+        const result = await ProductSyncService.syncSingleProduct(product.id);
+        if (result.success) {
+          product.erpnextSynced = true;
+          this.$toast?.success('تمت المزامنة بنجاح');
+        } else {
+          this.$toast?.error('فشلت المزامنة');
+        }
+      } catch (error) {
+        console.error('Sync error:', error);
+        this.$toast?.error('حدث خطأ أثناء المزامنة');
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    // مزامنة جميع المنتجات
+    async syncAllProducts() {
+      if (this.syncingAll) return;
+
+      const confirmResult = await this.showConfirmDialog(
+        'تأكيد المزامنة',
+        'هل أنت متأكد من مزامنة جميع المنتجات مع ERPNext؟',
+        'سيتم إنشاء وتحديث المنتجات في نظام ERPNext'
+      );
+
+      if (!confirmResult) return;
+
+      this.syncingAll = true;
+      this.syncProgress = 0;
+      this.showSyncResults = false;
+      this.showNotification('info', 'جاري مزامنة المنتجات مع ERPNext...');
+
+      try {
+        const progressInterval = setInterval(() => {
+          if (this.syncProgress < 90) {
+            this.syncProgress += 10;
+          }
+        }, 500);
+
+        const result = await ProductSyncService.syncProducts({
+          create: true,
+          update: true,
+          delete: false,
+        });
+
+        clearInterval(progressInterval);
+        this.syncProgress = 100;
+        this.syncResults = result;
+        this.showSyncResults = true;
+
+        if (result.success) {
+          const successMessage = this.formatSyncResultMessage(result);
+          this.showNotification('success', successMessage, 8000);
+          await this.fetchProducts();
+          this.showSyncSummary(result);
+        } else {
+          throw new Error(result.message || 'فشلت المزامنة');
+        }
+      } catch (error) {
+        console.error('Sync error:', error);
+        this.showNotification('error', `❌ فشلت المزامنة: ${error.message}`, 6000);
+        this.syncProgress = 0;
+      } finally {
+        this.syncingAll = false;
+        setTimeout(() => {
+          this.syncProgress = 0;
+        }, 2000);
+      }
+    },
+
+    // تنسيق رسالة النتيجة
+    formatSyncResultMessage(result) {
+      const { created, updated, failed } = result.stats;
+      let message = '✅ تمت المزامنة بنجاح!\n\n';
+      if (created > 0) message += `📦 تمت إضافة ${created} منتج جديد\n`;
+      if (updated > 0) message += `🔄 تم تحديث ${updated} منتج\n`;
+      if (failed > 0) message += `❌ فشل مزامنة ${failed} منتج\n`;
+      return message;
+    },
+
+    // عرض ملخص المزامنة
+    showSyncSummary(result) {
+      const { created, updated, failed, timeMs } = result.stats;
+      this.$swal?.fire({
+        title: 'نتيجة المزامنة',
+        html: `
+        <div style="text-align: right; direction: rtl;">
+          <p style="margin: 10px 0; color: #4CAF50;">✅ تمت المزامنة بنجاح</p>
+          <div style="background: #f5f5f5; padding: 15px; border-radius: 10px; margin: 15px 0;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span>⏱️ الوقت المستغرق:</span>
+              <strong>${(timeMs / 1000).toFixed(1)} ثانية</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span>📦 منتجات جديدة:</span>
+              <strong style="color: #2196F3;">${created}</strong>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <span>🔄 منتجات محدثة:</span>
+              <strong style="color: #FF9800;">${updated}</strong>
+            </div>
+            ${
+              failed > 0
+                ? `
+            <div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #ddd;">
+              <span>❌ فشل:</span>
+              <strong style="color: #f44336;">${failed}</strong>
+            </div>`
+                : ''
+            }
+          </div>
+        </div>
+      `,
+        icon: created > 0 || updated > 0 ? 'success' : 'info',
+        confirmButtonText: 'حسناً',
+        confirmButtonColor: '#d4af37',
+      });
+    },
+
+    // نافذة تأكيد
+    async showConfirmDialog(title, message, details) {
+      const result = await this.$swal?.fire({
+        title,
+        html: `
+        <div style="text-align: right; direction: rtl;">
+          <p style="margin-bottom: 10px;">${message}</p>
+          <p style="color: #666; font-size: 0.9rem;">${details}</p>
+        </div>
+      `,
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'نعم، مزامنة',
+        cancelButtonText: 'إلغاء',
+        confirmButtonColor: '#d4af37',
+        cancelButtonColor: '#999',
+      });
+      return result?.isConfirmed;
+    },
+
+    // عرض الإشعارات
+    showNotification(type, message, duration = 4000) {
+      this.$toast?.[type]?.(message, { duration });
+      console.log(`${type}: ${message}`);
+    },
+
+    // جلب المنتجات (وهمي)
+    async fetchProducts() {
+      console.log('جاري تحديث قائمة المنتجات...');
     },
   },
 
@@ -2617,5 +2847,263 @@ export default {
     width: 100%;
     justify-content: center;
   }
+}
+/* حالة التكامل مع ERPNext */
+.erpnext-col {
+  min-width: 120px;
+}
+
+.erpnext-status {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.85rem;
+}
+
+.erpnext-status.synced {
+  color: #4caf50;
+}
+
+.erpnext-status i {
+  font-size: 1rem;
+}
+
+.erpnext-status span {
+  flex: 1;
+}
+
+.sync-btn-small {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background: var(--bg-primary);
+  color: var(--gold-1);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: var(--transition-smooth);
+}
+
+.sync-btn-small:hover {
+  background: var(--gold-gradient);
+  color: var(--bg-deep);
+}
+
+.btn-sync-all {
+  padding: 14px 28px;
+  background: #2196f3;
+  color: white;
+  border: none;
+  border-radius: 16px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: var(--transition-smooth);
+}
+
+.btn-sync-all:hover {
+  background: #1976d2;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(33, 150, 243, 0.4);
+}
+/* شريط التقدم */
+.sync-progress-container {
+  position: fixed;
+  bottom: 30px;
+  right: 30px;
+  width: 300px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 50px;
+  padding: 3px;
+  box-shadow: var(--shadow-lg), var(--shadow-gold);
+  z-index: 1000;
+  overflow: hidden;
+  direction: ltr;
+}
+
+[dir='rtl'] .sync-progress-container {
+  right: auto;
+  left: 30px;
+}
+
+.sync-progress-bar {
+  height: 44px;
+  background: linear-gradient(90deg, var(--gold-1), var(--gold-light));
+  border-radius: 50px;
+  transition: width 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.sync-progress-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.sync-progress-text {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: white;
+  font-weight: 600;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.sync-progress-text i {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* بطاقة النتائج */
+.sync-results-card {
+  position: fixed;
+  bottom: 100px;
+  right: 30px;
+  width: 280px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-glow);
+  border-radius: 16px;
+  box-shadow: var(--shadow-xl), var(--shadow-gold);
+  z-index: 1000;
+  overflow: hidden;
+  animation: slideIn 0.3s ease;
+}
+
+[dir='rtl'] .sync-results-card {
+  right: auto;
+  left: 30px;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sync-results-header {
+  padding: 15px;
+  background: var(--bg-sidebar);
+  border-bottom: 1px solid var(--border-light);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sync-results-header h4 {
+  color: white;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.close-results {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--bg-primary);
+  border: 1px solid var(--border-light);
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s;
+}
+
+.close-results:hover {
+  background: var(--danger);
+  color: white;
+}
+
+.sync-results-body {
+  padding: 15px;
+}
+
+.result-item {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--border-light);
+}
+
+.result-item:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.result-label {
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
+.result-value {
+  color: white;
+  font-weight: 600;
+}
+
+/* تحسين زر المزامنة */
+.btn-sync-all {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-sync-all.syncing {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.btn-sync-all i {
+  transition: transform 0.3s;
+}
+
+.btn-sync-all:hover i {
+  transform: rotate(180deg);
+}
+
+.btn-sync-all.syncing i {
+  animation: spin 1s linear infinite;
 }
 </style>

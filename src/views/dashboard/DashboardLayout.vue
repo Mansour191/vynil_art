@@ -91,6 +91,8 @@
             </div>
 
             <div class="header-actions">
+              <AlertCenter />
+              <CurrencySelector />
               <button class="action-btn notifications-btn" @click="toggleNotifications">
                 <i class="fas fa-bell"></i>
                 <span class="badge">3</span>
@@ -125,6 +127,11 @@
                       <router-link to="/dashboard/settings">
                         <i class="fas fa-cog"></i>
                         <span>الإعدادات</span>
+                      </router-link>
+                      <!-- 👇 أضف الرابط الجديد هنا -->
+                      <router-link to="/dashboard/integration/settings">
+                        <i class="fas fa-plug"></i>
+                        <span>إعدادات ERPNext</span>
                       </router-link>
                       <div class="dropdown-divider"></div>
                       <button @click="logout">
@@ -163,6 +170,9 @@
 </template>
 
 <script>
+import AlertCenter from '@/components/AlertCenter.vue';
+import CurrencySelector from '@/components/CurrencySelector.vue';
+
 export default {
   name: 'DashboardLayout',
   data() {
@@ -192,7 +202,24 @@ export default {
           items: [
             { path: '/dashboard/users', icon: 'fas fa-users', title: 'المستخدمين' },
             { path: '/dashboard/designs', icon: 'fas fa-paint-brush', title: 'التصاميم' },
+            {
+              path: '/dashboard/analytics',
+              icon: 'fas fa-chart-line',
+              title: 'التحليلات المتقدمة',
+            },
+            { path: '/dashboard/reports', icon: 'fas fa-chart-pie', title: 'التقارير' },
+            { path: '/dashboard/integration', icon: 'fas fa-plug', title: 'لوحة التكامل' },
             { path: '/dashboard/settings', icon: 'fas fa-cog', title: 'الإعدادات' },
+            { path: '/dashboard/alerts', icon: 'fas fa-bell', title: 'مركز التنبيهات' },
+            { path: '/dashboard/automation', icon: 'fas fa-robot', title: 'قواعد الأتمتة' },
+          ],
+        },
+        {
+          title: 'التحليلات',
+          items: [
+            { path: '/dashboard/analytics', icon: 'fas fa-chart-pie', title: 'التحليلات المتقدمة' },
+            { path: '/dashboard/forecast', icon: 'fas fa-chart-line', title: 'توقعات المبيعات' }, // 👈 جديد
+            { path: '/dashboard/reports', icon: 'fas fa-file-alt', title: 'التقارير' },
           ],
         },
       ],
@@ -272,6 +299,10 @@ export default {
     isSidebarCollapsed(val) {
       localStorage.setItem('sidebarCollapsed', val);
     },
+  },
+  components: {
+    AlertCenter,
+    CurrencySelector,
   },
 };
 </script>

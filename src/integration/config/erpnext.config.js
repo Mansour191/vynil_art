@@ -1,9 +1,34 @@
 // نفس الكود السابق - احتفظ به كما هو
 export default {
+  defaultCurrency: 'DZD',
   baseURL: process.env.VUE_APP_ERPNEXT_URL || 'https://your-erpnext.com',
   apiKey: process.env.VUE_APP_ERPNEXT_API_KEY || 'demo-key',
   apiSecret: process.env.VUE_APP_ERPNEXT_API_SECRET || 'demo-secret',
   timeout: 30000,
+
+  // إعدادات الدينار الجزائري
+  currencies: {
+    DZD: {
+      code: 'DZD',
+      symbol: 'د.ج',
+      name: 'الدينار الجزائري',
+      nameEn: 'Algerian Dinar',
+      decimals: 2,
+      format: '{symbol} {value}',
+      position: 'right', // symbol on the right
+      thousandSeparator: ',',
+      decimalSeparator: '.',
+    },
+  },
+
+  // إعدادات التنسيق
+  format: {
+    DZD: {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+      useGrouping: true,
+    },
+  },
 
   endpoints: {
     products: '/api/resource/Item',
